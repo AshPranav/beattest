@@ -1,6 +1,6 @@
-# beattest — ESP32-C6 Beat Saber Motion Controller
+# beattest — ESP32-C3 Beat Saber Motion Controller
 
-A custom wireless motion controller system for Beat Saber built on the **ESP32-C6**, using 3 IMU sensors (2× BMI160 via SPI + 1× MPU6050 via I2C) with Madgwick sensor fusion and ESP-NOW wireless streaming.
+A custom wireless motion controller system for Beat Saber built on the **ESP32-C3**, using 3 IMU sensors (2× BMI160 via SPI + 1× MPU6050 via I2C) with Madgwick sensor fusion and ESP-NOW wireless streaming.
 
 ---
 
@@ -25,7 +25,7 @@ A custom wireless motion controller system for Beat Saber built on the **ESP32-C
 
 ```
 [ BMI160 #1 (SPI) ]──┐
-[ BMI160 #2 (SPI) ]──┤─► imu.c ──► fusion.c (Madgwick) ──► radio.c (ESP-NOW) ──► Receiver ESP32-C6 ──► PC / Beat Saber
+[ BMI160 #2 (SPI) ]──┤─► imu.c ──► fusion.c (Madgwick) ──► radio.c (ESP-NOW) ──► Receiver ESP32-C3 ──► PC / Beat Saber
 [ MPU6050  (I2C)  ]──┘
                                      ▲
                               [ Button GPIO ]
@@ -34,7 +34,7 @@ A custom wireless motion controller system for Beat Saber built on the **ESP32-C
 1. **`imu.c`** reads raw accelerometer + gyroscope data from all 3 sensors at ~50 Hz.
 2. **`fusion.c`** runs a Madgwick filter per sensor to produce a quaternion orientation `(q0, q1, q2, q3)` and removes gravity to give linear acceleration in `m/s²`.
 3. **`radio.c`** packs all 3 sensors' quaternions + linear accel + a button state + a sequence number into a 92-byte `multi_sensor_packet_t` and fires it over **ESP-NOW** to a paired receiver board.
-4. The receiver board (another ESP32-C6) forwards data to the PC via USB serial, where a Python script feeds it into Blender or the Beat Saber driver.
+4. The receiver board (another ESP32-C3) forwards data to the PC via USB serial, where a Python script feeds it into Blender or the Beat Saber driver.
 
 > **No magnetometer:** This is a 6-axis system (accel + gyro only). Yaw will slowly drift over long sessions — this is a known limitation addressed by recalibration or future mag sensor addition.
 
@@ -67,8 +67,8 @@ beattest/
 
 | Part | Count | Interface |
 | :--- | :---: | :--- |
-| ESP32-C6 dev board (sender) | 1 | — |
-| ESP32-C6 dev board (receiver) | 1 | — |
+| ESP32-C3 dev board (sender) | 1 | — |
+| ESP32-C3 dev board (receiver) | 1 | — |
 | BMI160 IMU module | 2 | SPI (shared bus, separate CS pins) |
 | MPU6050 IMU module | 1 | I2C |
 | Tactile push button | 1 | GPIO with internal pull-up |
@@ -184,7 +184,7 @@ cd beattest/beattest      # cd into the folder containing CMakeLists.txt
 ### 6.3 Set Target & Configure
 
 ```bash
-idf.py set-target esp32c6
+idf.py set-target esp32c3
 idf.py menuconfig         # Optional: change Wi-Fi channel, logging level, etc.
                           # Press S to save, Q to quit
 ```
@@ -208,7 +208,7 @@ Project build complete. To flash, run:
 
 > **Terminal:** PowerShell (Admin) for USB step, then Ubuntu (WSL) for flash
 
-### 7.1 Attach the ESP32-C6 to WSL
+### 7.1 Attach the ESP32-C3 to WSL
 
 ```powershell
 usbipd list                              # Find your board's BUSID
@@ -216,7 +216,7 @@ usbipd bind --busid <BUSID>
 usbipd attach --wsl --busid <BUSID> --auto-attach
 ```
 
-> `--auto-attach` is required for ESP32-C6 because the USB interface briefly resets when entering bootloader mode. Without it, WSL loses the device mid-flash.
+> `--auto-attach` is required for ESP32-C3 because the USB interface briefly resets when entering bootloader mode. Without it, WSL loses the device mid-flash.
 
 ### 7.2 Verify Device in WSL & Flash
 
@@ -246,7 +246,7 @@ Exit the serial monitor with **Ctrl + ]**.
 
 ## 8. Daily Development Loop
 
-Every time you restart your PC, reboot WSL, or replug the ESP32-C6:
+Every time you restart your PC, reboot WSL, or replug the ESP32-C3:
 
 **PowerShell (Admin):**
 
@@ -266,7 +266,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 ## 9. Managing Two Boards at Once
 
-You need **two ESP32-C6 boards** — one sender (this firmware) and one receiver (separate firmware project).
+You need **two ESP32-C3 boards** — one sender (this firmware) and one receiver (separate firmware project).
 
 **PowerShell (Admin) — attach both:**
 
@@ -321,7 +321,7 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 | :--- | :--- | :--- | :--- |
 | `MADGWICK_BETA` | `config.h` | `0.08` | Filter aggressiveness. Higher = faster correction, more accel noise. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
-| `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C6. |
+| `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
 | Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
 | Gyro range | `imu.c:57` | 250 dps | For fast saber swings bump to 1000–2000 dps (`0x08` or `0x0C`). |
@@ -369,7 +369,7 @@ Exit the serial monitor with **Ctrl + ]**.
 
 ## 8. Daily Development Loop
 
-Every time you restart your PC, reboot WSL, or replug the ESP32-C6:
+Every time you restart your PC, reboot WSL, or replug the ESP32-C3:
 
 **PowerShell (Admin):**
 
@@ -389,7 +389,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 ## 9. Managing Two Boards at Once
 
-You need **two ESP32-C6 boards** — one sender (this firmware) and one receiver (separate firmware project).
+You need **two ESP32-C3 boards** — one sender (this firmware) and one receiver (separate firmware project).
 
 **PowerShell (Admin) — attach both:**
 
@@ -444,7 +444,7 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 | :--- | :--- | :--- | :--- |
 | `MADGWICK_BETA` | `config.h` | `0.08` | Filter aggressiveness. Higher = faster correction, more accel noise. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
-| `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C6. |
+| `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
 | Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
 | Gyro range | `imu.c:57` | 250 dps | For fast saber swings bump to 1000–2000 dps (`0x08` or `0x0C`). |
