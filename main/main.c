@@ -107,6 +107,6 @@ void app_main(void)
         }
 
         radio_stats();
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
