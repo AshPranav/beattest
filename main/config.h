@@ -14,7 +14,7 @@
 
 #define BUTTON_GPIO 7
 
-#define MADGWICK_BETA 0.08f
+#define MADGWICK_BETA 0.16f
 #define DEG_TO_RAD    0.017453292519943295f
 #define GRAVITY       9.80665f
 

@@ -10,6 +10,7 @@
 
 static spi_device_handle_t bmi[2];
 static i2c_master_dev_handle_t mpu;
+static bool tracking_ranges;
 
 static int16_t le16(const uint8_t *p)
 {
@@ -102,7 +103,7 @@ esp_err_t imu_init(void)
         vTaskDelay(pdMS_TO_TICKS(85));
 
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x41, 0x03), "IMU", "BMI accel 2g");
-        ESP_RETURN_ON_ERROR(bmi_write(i, 0x43, 0x03), "IMU", "BMI gyro 250dps");
+        ESP_RETURN_ON_ERROR(bmi_write(i, 0x43, 0x04), "IMU", "BMI gyro 125dps");
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x40, 0x28), "IMU", "BMI accel ODR 100Hz");
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x42, 0x28), "IMU", "BMI gyro ODR 100Hz");
     }
@@ -144,34 +145,54 @@ esp_err_t imu_init(void)
     return ESP_OK;
 }
 
+esp_err_t imu_enable_tracking_ranges(void)
+{
+    for (int i = 0; i < 2; i++) {
+        ESP_RETURN_ON_ERROR(bmi_write(i, 0x41, 0x0C), "IMU", "BMI accel 16g");
+        ESP_RETURN_ON_ERROR(bmi_write(i, 0x43, 0x00), "IMU", "BMI gyro 2000dps");
+    }
+
+    ESP_RETURN_ON_ERROR(mpu_write(0x1C, 0x18), "IMU", "MPU accel 16g");
+    ESP_RETURN_ON_ERROR(mpu_write(0x1B, 0x18), "IMU", "MPU gyro 2000dps");
+
+    // Wait for fresh output at the new ranges before interpreting samples.
+    vTaskDelay(pdMS_TO_TICKS(50));
+    tracking_ranges = true;
+    return ESP_OK;
+}
+
 bool imu_read(int index, imu_sample_t *s)
 {
     if (!s || index < 0 || index > 2) {
         return false;
     }
 
+    const float accel_counts_per_g = tracking_ranges ? 2048.0f : 16384.0f;
+
     if (index < 2) {
+        const float gyro_counts_per_dps = tracking_ranges ? 16.4f : 262.4f;
         uint8_t b[12];
         if (bmi_read(index, 0x0C, b, sizeof(b)) != ESP_OK) {
             return false;
         }
-        s->gx = le16(b + 0) / 131.2f;
-        s->gy = le16(b + 2) / 131.2f;
-        s->gz = le16(b + 4) / 131.2f;
-        s->ax = le16(b + 6) / 16384.0f;
-        s->ay = le16(b + 8) / 16384.0f;
-        s->az = le16(b + 10) / 16384.0f;
+        s->gx = le16(b + 0) / gyro_counts_per_dps;
+        s->gy = le16(b + 2) / gyro_counts_per_dps;
+        s->gz = le16(b + 4) / gyro_counts_per_dps;
+        s->ax = le16(b + 6) / accel_counts_per_g;
+        s->ay = le16(b + 8) / accel_counts_per_g;
+        s->az = le16(b + 10) / accel_counts_per_g;
     } else {
+        const float gyro_counts_per_dps = tracking_ranges ? 16.4f : 131.0f;
         uint8_t b[14];
         if (mpu_read(0x3B, b, sizeof(b)) != ESP_OK) {
             return false;
         }
-        s->ax = be16(b + 0) / 16384.0f;
-        s->ay = be16(b + 2) / 16384.0f;
-        s->az = be16(b + 4) / 16384.0f;
-        s->gx = be16(b + 8) / 131.0f;
-        s->gy = be16(b + 10) / 131.0f;
-        s->gz = be16(b + 12) / 131.0f;
+        s->ax = be16(b + 0) / accel_counts_per_g;
+        s->ay = be16(b + 2) / accel_counts_per_g;
+        s->az = be16(b + 4) / accel_counts_per_g;
+        s->gx = be16(b + 8) / gyro_counts_per_dps;
+        s->gy = be16(b + 10) / gyro_counts_per_dps;
+        s->gz = be16(b + 12) / gyro_counts_per_dps;
     }
 
     return true;

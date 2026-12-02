@@ -54,11 +54,6 @@ static void receiver_task(void *arg)
     receiver_event_t event;
     while (xQueueReceive(receiver_queue, &event, portMAX_DELAY) == pdTRUE) {
         const char *side = event.controller_side == 0U ? "RIGHT" : "LEFT";
-        ESP_LOGI("arm-recv", "%s packet type=%u size=%u from %02x:%02x:%02x:%02x:%02x:%02x",
-                 side, event.payload[0], (unsigned)event.payload_size,
-                 event.sender_mac[0], event.sender_mac[1], event.sender_mac[2],
-                 event.sender_mac[3], event.sender_mac[4], event.sender_mac[5]);
-
         multi_sensor_packet_t packet;
         memcpy(&packet, event.payload, sizeof(packet));
         for (int i = 0; i < 3; i++) {
@@ -68,7 +63,6 @@ static void receiver_task(void *arg)
                    packet.sensors[i].accel_x, packet.sensors[i].accel_y, packet.sensors[i].accel_z,
                    i == 2 ? "\n" : " | ");
         }
-        printf("\n");
     }
     vTaskDelete(NULL);
 }

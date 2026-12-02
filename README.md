@@ -319,13 +319,13 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 | Constant | File | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `MADGWICK_BETA` | `config.h` | `0.08` | Filter aggressiveness. Higher = faster correction, more accel noise. |
+| `MADGWICK_BETA` | `config.h` | `0.16` | Filter aggressiveness. Higher = faster correction, more accel noise. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
 | `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
 | Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
-| Gyro range | `imu.c:57` | 250 dps | For fast saber swings bump to 1000–2000 dps (`0x08` or `0x0C`). |
-| Accel range | `imu.c:56` | ±2 g | For fast swings bump to ±8g or ±16g. |
+| Gyro range | `imu.c` | 2000 dps for tracking | Calibration uses 125 dps on the BMI160s and 250 dps on the MPU. |
+| Accel range | `imu.c` | ±16 g for tracking | Startup calibration uses ±2 g. |
 
 > **Known Limitation (yaw drift):** With no magnetometer, the Madgwick filter cannot correct yaw. For short Beat Saber sessions this is acceptable; for longer use, adding a magnetometer or periodic yaw reset is recommended.
 
@@ -442,13 +442,13 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 | Constant | File | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `MADGWICK_BETA` | `config.h` | `0.08` | Filter aggressiveness. Higher = faster correction, more accel noise. |
+| `MADGWICK_BETA` | `config.h` | `0.16` | Filter aggressiveness. Higher = faster correction, more accel noise. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
 | `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
 | Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
-| Gyro range | `imu.c:57` | 250 dps | For fast saber swings bump to 1000–2000 dps (`0x08` or `0x0C`). |
-| Accel range | `imu.c:56` | ±2 g | For fast swings bump to ±8g or ±16g. |
+| Gyro range | `imu.c` | 2000 dps for tracking | Calibration uses 125 dps on the BMI160s and 250 dps on the MPU. |
+| Accel range | `imu.c` | ±16 g for tracking | Startup calibration uses ±2 g. |
 
 > **Known Limitation (yaw drift):** With no magnetometer, the Madgwick filter cannot correct yaw. For short Beat Saber sessions this is acceptable; for longer use, adding a magnetometer or periodic yaw reset is recommended.
 

@@ -69,6 +69,8 @@ void app_main(void)
         return;
     }
 
+    ESP_ERROR_CHECK(imu_enable_tracking_ranges());
+
     printf("Tracking 2x BMI160 + MPU6050 at approximately 50 Hz\n");
     int64_t last = esp_timer_get_time();
 
@@ -107,6 +109,6 @@ void app_main(void)
         }
 
         radio_stats();
-        vTaskDelay(pdMS_TO_TICKS(200));
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
