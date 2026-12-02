@@ -210,16 +210,9 @@ class BodyCalibrator:
 # ==============================================================================
 
 def parse_serial_line(line):
-    """Returns (dict_of_quats, event_str_or_None)."""
-    s = line.strip()
-    if s == "BUTTON,PRESSED":
-        return {}, "BUTTON"
-    if s.startswith("CAL_START"):
-        return {}, "CAL_START"
-    if s == "CAL_DONE":
-        return {}, "CAL_DONE"
-    if s == "CAL_FAIL":
-        return {}, "CAL_FAIL"
+    """Returns (dict_of_quats, is_button_line)."""
+    if line.strip() == "BUTTON,PRESSED":
+        return {}, True
 
     parsed = {}
     for chunk in line.split("|"):
@@ -232,7 +225,7 @@ def parse_serial_line(line):
                     parsed[idx] = quat_normalize(q)
             except ValueError:
                 continue
-    return parsed, None
+    return parsed, False
 
 
 # ==============================================================================
@@ -255,9 +248,7 @@ class ArmDotsApp:
         self.pending_trigger = False
 
         self.calibrator = BodyCalibrator()
-        self.cal_step = 0  # 0=ready, -1=hold_still_3s, 1=need_down, 2=need_t, 3=need_fwd, 4=calibrated
-        self.hold_still_until = 0.0
-        self.pending_event = None
+        self.cal_step = 0  # 0=ready/uncal, 1=need_down, 2=need_t, 3=need_fwd, 4=calibrated
 
         self.serial_stop = threading.Event()
         self.serial_thread = None
@@ -338,16 +329,10 @@ class ArmDotsApp:
                     line = ser.readline().decode("utf-8", errors="ignore").strip()
                     if not line:
                         continue
-                    parsed, ev = parse_serial_line(line)
+                    parsed, is_btn = parse_serial_line(line)
                     now = time.monotonic()
                     with self.lock:
-                        if ev == "CAL_START":
-                            self.pending_event = "CAL_START"
-                        elif ev == "CAL_DONE":
-                            self.pending_event = "CAL_DONE"
-                        elif ev == "CAL_FAIL":
-                            self.pending_event = "CAL_FAIL"
-                        elif ev == "BUTTON":
+                        if is_btn:
                             self.last_btn_seen_at = now
                             # Rising-edge + 450 ms debounce so holding the button triggers once
                             if not self.btn_is_down and (now - self.last_btn_trigger_at) > 0.45:
@@ -396,16 +381,8 @@ class ArmDotsApp:
         self._update_cal_banner()
 
     def _update_cal_banner(self):
-        if self.cal_step == -1:
-            rem = max(0.0, self.hold_still_until - time.monotonic())
-            self.cal_banner.configure(
-                text=f"HOLD ALL SENSORS STILL... {rem:.1f}s (Calibrating gyro offsets)",
-                bg="#7c2d12", fg="#fed7aa"
-            )
-            return
-
         msgs = {
-            0: ("Press the push button to start 3s gyro calibration (hold still).", "#1e293b", "#94a3b8"),
+            0: ("Press the push button to start 3-pose calibration (currently using raw axes).", "#1e293b", "#94a3b8"),
             1: ("STEP 1/3: Hold arm STRAIGHT DOWNWARDS, then press the button.", "#1e3a8a", "#93c5fd"),
             2: ("STEP 2/3: Hold arm in T-POSE (straight right), then press the button.", "#064e3b", "#6ee7b7"),
             3: ("STEP 3/3: Hold arm STRAIGHT FORWARDS, then press the button.", "#78350f", "#fde68a"),
@@ -440,36 +417,15 @@ class ArmDotsApp:
 
     def _tick(self):
         trigger_now = False
-        ev_now = None
         with self.lock:
             qs = list(self.quats)
             pkts = self.packets
             if self.pending_trigger:
                 self.pending_trigger = False
                 trigger_now = True
-            if self.pending_event:
-                ev_now = self.pending_event
-                self.pending_event = None
 
-        if ev_now == "CAL_START":
-            self.calibrator.reset()
-            self.cal_step = -1
-            self.hold_still_until = time.monotonic() + 3.0
-            self._update_cal_banner()
-        elif ev_now == "CAL_DONE":
-            self.cal_step = 1
-            self._update_cal_banner()
-        elif ev_now == "CAL_FAIL":
-            self.cal_step = 0
-            self.cal_banner.configure(
-                text="Gyro calibration failed! Press button to retry.",
-                bg="#7f1d1d", fg="#fecaca"
-            )
-        elif trigger_now and self.cal_step != -1:
+        if trigger_now:
             self._trigger_calibration_step()
-
-        if self.cal_step == -1:
-            self._update_cal_banner()
 
         v_bicep = self.calibrator.body_bone_dir(SENSOR_MAP["bicep"], qs[SENSOR_MAP["bicep"]])
         v_fore = self.calibrator.body_bone_dir(SENSOR_MAP["forearm"], qs[SENSOR_MAP["forearm"]])

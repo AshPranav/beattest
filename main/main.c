@@ -65,36 +65,14 @@ void app_main(void)
     for (int i = 0; i < 3; i++) {
         fusion_reset(&states[i]);
     }
+    if (!calibrate_all()) {
+        return;
+    }
 
-    printf("Ready. Press button to run 3s gyro calibration, streaming at ~50 Hz\n");
+    printf("Tracking 2x BMI160 + MPU6050 at approximately 50 Hz\n");
     int64_t last = esp_timer_get_time();
-    bool did_button_cal = false;
-    bool was_pressed = false;
 
     while (1) {
-        bool pressed = (gpio_get_level(BUTTON_GPIO) == 0);
-
-        // On the first button press, run 3-second gyro calibration
-        if (pressed && !was_pressed && !did_button_cal) {
-            printf("CAL_START,3\n");
-            fflush(stdout);
-            if (calibrate_all()) {
-                for (int i = 0; i < 3; i++) {
-                    fusion_reset(&states[i]);
-                }
-                did_button_cal = true;
-                printf("CAL_DONE\n");
-            } else {
-                printf("CAL_FAIL\n");
-            }
-            fflush(stdout);
-            last = esp_timer_get_time();
-            was_pressed = true;
-            vTaskDelay(pdMS_TO_TICKS(20));
-            continue;
-        }
-        was_pressed = pressed;
-
         imu_sample_t samples[3];
         bool valid = true;
         for (int i = 0; i < 3; i++) {
@@ -111,6 +89,7 @@ void app_main(void)
             for (int i = 0; i < 3; i++) {
                 fusion_update(&states[i], &samples[i], dt);
             }
+            bool pressed = (gpio_get_level(BUTTON_GPIO) == 0);
             radio_send(states, pressed);
 
             for (int i = 0; i < 3; i++) {
