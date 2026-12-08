@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "driver/usb_serial_jtag.h"
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_now.h"
@@ -56,13 +57,8 @@ static void receiver_task(void *arg)
         const char *side = event.controller_side == 0U ? "RIGHT" : "LEFT";
         multi_sensor_packet_t packet;
         memcpy(&packet, event.payload, sizeof(packet));
-        for (int i = 0; i < 3; i++) {
-            printf("S%d,Q,%.6f,%.6f,%.6f,%.6f,A,%.3f,%.3f,%.3f%s",
-                   i,
-                   packet.sensors[i].q0, packet.sensors[i].q1, packet.sensors[i].q2, packet.sensors[i].q3,
-                   packet.sensors[i].accel_x, packet.sensors[i].accel_y, packet.sensors[i].accel_z,
-                   i == 2 ? "\n" : " | ");
-        }
+
+        usb_serial_jtag_write_bytes(&packet, sizeof(packet), pdMS_TO_TICKS(20));
     }
     vTaskDelete(NULL);
 }
@@ -120,6 +116,10 @@ void app_main(void)
         result = nvs_flash_init();
     }
     ESP_ERROR_CHECK(result);
+
+    usb_serial_jtag_driver_config_t config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&config));
+
 
     receiver_queue = xQueueCreate(RECEIVER_QUEUE_LENGTH, sizeof(receiver_event_t));
     if (receiver_queue == NULL) {
