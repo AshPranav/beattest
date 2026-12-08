@@ -48,17 +48,24 @@ typedef struct {
     uint8_t controller_side;
 } receiver_event_t;
 
+
+typedef struct {
+  multi_sensor_packet_t packet;
+  bool side;
+} usb_wire_format_t;
+
 static QueueHandle_t receiver_queue;
 
 static void receiver_task(void *arg)
 {
     receiver_event_t event;
     while (xQueueReceive(receiver_queue, &event, portMAX_DELAY) == pdTRUE) {
-        const char *side = event.controller_side == 0U ? "RIGHT" : "LEFT";
-        multi_sensor_packet_t packet;
-        memcpy(&packet, event.payload, sizeof(packet));
+        usb_wire_format_t data = {
+         .side = event.controller_side,
+        };
+        memcpy(&data.packet, event.payload, sizeof(event.payload));
 
-        usb_serial_jtag_write_bytes(&packet, sizeof(packet), pdMS_TO_TICKS(20));
+        usb_serial_jtag_write_bytes(&data, sizeof(data), pdMS_TO_TICKS(20));
     }
     vTaskDelete(NULL);
 }
