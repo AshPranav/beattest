@@ -49,7 +49,7 @@ typedef struct {
 #define MAGIC 0x12, 0xAB, 0xCD, 0xEF
 
 typedef struct {
-  uint8_t magic[4] = {MAGIC};
+  uint8_t magic[4];
   multi_sensor_packet_t packet;
   bool side;
 } usb_wire_format_t;
@@ -61,6 +61,7 @@ static void receiver_task(void* arg) {
   while (xQueueReceive(receiver_queue, &event, portMAX_DELAY) == pdTRUE) {
     usb_wire_format_t data = {
         .side = event.controller_side,
+        .magic = {MAGIC}
     };
     memcpy(&data.packet, event.payload, sizeof(event.payload));
 
