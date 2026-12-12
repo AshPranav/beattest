@@ -46,7 +46,10 @@ typedef struct {
   uint8_t controller_side;
 } receiver_event_t;
 
+#define MAGIC 0x12, 0xAB, 0xCD, 0xEF
+
 typedef struct {
+  uint8_t magic[4] = {MAGIC};
   multi_sensor_packet_t packet;
   bool side;
 } usb_wire_format_t;
