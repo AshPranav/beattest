@@ -18,8 +18,13 @@ Usage:
 import math
 import threading
 import time
-import tkinter as tk
-from tkinter import ttk
+
+try:
+    import tkinter as tk
+    from tkinter import ttk
+except ImportError:
+    tk = None
+    ttk = None
 
 try:
     import serial
@@ -278,7 +283,11 @@ class ArmDotsApp:
         self.status_lbl = tk.Label(top, text="Disconnected", bg="#181b22", fg="#94a3b8")
         self.status_lbl.pack(side="left", padx=8)
 
-        tk.Button(top, text="Sim Button Press", command=self._trigger_calibration_step, bg="#2563eb", fg="white", relief="flat").pack(side="right", padx=4)
+        self.sim_button = tk.Button(
+            top, text="Sim Button Press", command=self._trigger_calibration_step,
+            bg="#2563eb", fg="white", relief="flat",
+        )
+        self.sim_button.pack(side="right", padx=4)
         self.bend_lbl = tk.Label(top, text="Arm: --", bg="#181b22", fg="#38bdf8", font=("Segoe UI", 11, "bold"))
         self.bend_lbl.pack(side="right", padx=10)
 
@@ -483,6 +492,8 @@ class ArmDotsApp:
 
 
 if __name__ == "__main__":
+    if tk is None:
+        raise SystemExit("Tkinter is required to run the arm visualizer.")
     root = tk.Tk()
     ArmDotsApp(root)
     root.mainloop()

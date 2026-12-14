@@ -468,3 +468,34 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 | High TX failure rate | Boards on different Wi-Fi channels | Ensure sender and receiver have the same `ESPNOW_WIFI_CHANNEL` |
 | `winget` not recognized | Windows App Installer not installed | Follow Section 4.1 |
 | `dialout` permission denied | Group not applied yet | Run `wsl --shutdown` from PowerShell, reopen WSL |
+
+## Recording receiver data for driver tests
+
+The receiver sends fixed-size binary USB frames. `record_receiver.py` saves those frames unchanged (100 bytes per frame); the `.txt` extension is only a filename convention, so these files are not human-readable text.
+
+Connect the receiver to the PC, then record each pose separately. Pass the receiver's serial port (`COM5` on Windows or `/dev/ttyACM0` on Linux/WSL) and hold each pose steady until you press Ctrl+C:
+
+```bash
+python tools/record_receiver.py --port COM5 --pose straight_down
+python tools/record_receiver.py --port COM5 --pose straight_forward
+python tools/record_receiver.py --port COM5 --pose straight_sideways
+```
+
+By default, recordings are written to `test_data/<pose>.txt`. Install `pyserial` if needed (`pip install pyserial`). Existing files are not overwritten unless `--overwrite` is supplied.
+
+To record simulated motion through the receiver, flash the sender firmware and receiver firmware as usual. Hold the controller's GPIO 7 button while resetting the controller, then release it when its serial log says `Simulation mode selected`. In this mode the sender skips IMU initialization and sends synthetic, already-fused sensor values over ESP-NOW; the receiver still outputs the same binary USB frames. This does not perform the physical 3-second gyro calibration because no IMUs are read.
+
+```bash
+python tools/record_receiver.py --port /dev/ttyACM1 --pose simulated
+```
+
+The simulated receiver capture is saved as `test_data/simulated_received.txt`. This is distinct from `fake_imu.py --record`, which creates a local binary sample without sending it through the ESP-NOW receiver. All these files contain concatenated 100-byte frames; replay at about 50 Hz if the PC driver expects live timing.
+
+Replay the three pose captures as calibration input and visualize the simulated capture:
+
+```bash
+python -m unittest discover -s tools -p "test_replay_raw.py"
+python tools/replay_raw.py
+```
+
+The replay tool averages each static pose's quaternions, checks that the three poses can form a body calibration, then loops the simulation frames through the arm visualizer at 50 Hz. It reports frame counts and the selected controller side before opening the window. Use `--side 0` or `--side 1` if both controllers are present and you want to choose explicitly; use `--once` to stop after one pass.

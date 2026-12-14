@@ -1,27 +1,30 @@
 """
 Fake IMU Sensor Simulator
 =========================
-Generates realistic arm-swinging quaternion data and sends it
-over UDP — exactly like send_blender.py would from real sensors.
-
-No hardware needed. Run this alongside visualizer.py to see the arm move.
+Generates arm-swinging quaternion data. By default it sends Blender-compatible
+UDP packets; --record writes receiver-compatible binary frames for driver tests.
 
 Usage:
     python fake_imu.py              # auto-animate mode (default)
     python fake_imu.py --swing      # exaggerated Beat Saber swing
+    python fake_imu.py --record test_data/simulated.txt
 """
 
-import socket
+import argparse
 import json
 import math
+import socket
+import struct
 import time
-import sys
+from pathlib import Path
 
 # ─── Config ───────────────────────────────────────────────
 UDP_HOST = "127.0.0.1"
 UDP_PORT = 5005
 FPS = 50               # Same rate as the real ESP32 (20ms loop)
 DT = 1.0 / FPS
+RECEIVER_MAGIC = b"\x12\xab\xcd\xef"
+RECEIVER_FRAME = struct.Struct("<4sBBBBI21fB3x")
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
@@ -123,18 +126,73 @@ def beat_saber_swing(t):
     return q_upper, q_forearm
 
 
+def simulated_receiver_frame(sequence, q_upper, q_forearm, t):
+    """Pack one fake sample in the receiver's 100-byte USB wire format."""
+    wrist_flex = math.sin(t * 2.4) * 0.25
+    q_wrist = quat_normalize(quat_multiply(
+        q_forearm, quat_from_axis_angle(0, 0, 1, wrist_flex)
+    ))
+    quaternions = (q_upper, q_forearm, q_wrist)
+
+    sensor_values = []
+    for index in range(3):
+        phase = t * 1.7 + index * 0.6
+        acceleration = (
+            1.5 * math.sin(phase),
+            0.8 * math.cos(phase * 0.8),
+            0.5 * math.sin(phase * 0.5),
+        )
+        sensor_values.extend(quaternions[index])
+        sensor_values.extend(acceleration)
+
+    return RECEIVER_FRAME.pack(
+        RECEIVER_MAGIC,
+        2,  # PACKET_TYPE_MULTI_SENSOR
+        0,  # button not pressed
+        3,  # sensor count
+        0,  # reserved
+        sequence,
+        *sensor_values,
+        0,  # right-controller side, matching receiver.c
+    )
+
+
 # ─── Main Loop ────────────────────────────────────────────
 
 def main():
-    mode = "swing" if "--swing" in sys.argv else "gentle"
-    motion_fn = beat_saber_swing if mode == "swing" else gentle_motion
+    parser = argparse.ArgumentParser(description="Generate fake IMU data.")
+    parser.add_argument("--swing", action="store_true", help="Use exaggerated swing motion")
+    parser.add_argument("--record", type=Path, help="Write receiver-format binary frames to this file")
+    parser.add_argument("--seconds", type=float, default=10.0, help="Duration of --record output (default: 10)")
+    args = parser.parse_args()
+
+    mode = "swing" if args.swing else "gentle"
+    motion_fn = beat_saber_swing if args.swing else gentle_motion
 
     print(f"Fake IMU Simulator")
     print(f"  Mode:   {mode}")
-    print(f"  Target: {UDP_HOST}:{UDP_PORT}")
     print(f"  Rate:   {FPS} Hz")
-    print(f"\nSending... (Ctrl+C to stop)\n")
 
+    if args.record:
+        if args.seconds <= 0:
+            parser.error("--seconds must be greater than zero")
+        args.record.parent.mkdir(parents=True, exist_ok=True)
+        frame_count = max(1, round(args.seconds * FPS))
+        try:
+            with args.record.open("xb") as capture:
+                for sequence in range(frame_count):
+                    t = (sequence + 1) * DT
+                    q_upper, q_forearm = motion_fn(t)
+                    capture.write(simulated_receiver_frame(
+                        sequence, q_upper, q_forearm, t
+                    ))
+        except FileExistsError:
+            parser.error(f"{args.record} already exists; remove it or choose another path")
+        print(f"Wrote {frame_count} frames ({frame_count * RECEIVER_FRAME.size} bytes) to {args.record}")
+        return
+
+    print(f"  Target: {UDP_HOST}:{UDP_PORT}")
+    print("\nSending... (Ctrl+C to stop)\n")
     t = 0.0
 
     try:
@@ -143,7 +201,7 @@ def main():
 
             q_upper, q_forearm = motion_fn(t)
 
-            # Send both bones — same format as send_blender.py
+            # Keep the existing Blender-compatible UDP behavior.
             for bone, q in [("Bone", q_upper), ("Bone.001", q_forearm)]:
                 packet = json.dumps({"bone": bone, "q": q})
                 sock.sendto(packet.encode(), (UDP_HOST, UDP_PORT))
