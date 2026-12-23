@@ -5,8 +5,8 @@
 #define BMI_MOSI 6
 #define BMI_MISO 5
 #define BMI_SCLK 4
-#define BMI1_CS  10
-#define BMI2_CS  3
+#define BMI1_CS  3
+#define BMI2_CS  10
 
 #define MPU_SDA  8
 #define MPU_SCL  9
