@@ -1,0 +1,28 @@
+<style>
+#panel{position:relative;background:white;border-top:1px solid #dbe2ec;padding:14px 3%;height:153px}
+#panel .row{flex-wrap:wrap;gap:8px}
+#panel select,#panel button{background:#edf2fa;max-width:320px}
+#panel button.primary{color:white;background:#245ce6}
+#panel button:disabled{opacity:.45;cursor:default}
+#panel #driver{margin-left:auto}
+#panel #driver.active{color:white;background:#13775d}
+#steps{display:flex;gap:8px;margin:14px 0 10px}
+#steps span{padding-top:6px;flex:1;border-top:4px solid #e3eaf4;color:#60748e;font-size:13px}
+#steps .done{border-color:#149474;color:#10725d}
+#steps .now{border-color:#245ce6;color:#204ebc;font-weight:700}
+#message{color:#924923}
+#guide{position:absolute;top:43%;left:8%;right:8%;text-align:center;pointer-events:none}
+#guide b{display:block;font-size:clamp(20px,2.8vw,36px);letter-spacing:-1px;margin-bottom:12px}
+#guide span{color:#465b75;font-size:16px}
+#warning{white-space:pre-line}
+#warning.neutral{color:#395170;background:#eff4fc}
+#warning.good{color:#09664c;background:#def6eb}
+@media(max-width:760px){#panel{height:auto;position:sticky;bottom:0}#panel select{max-width:170px}#panel #driver{margin:0}#stage{height:43dvh}#status{display:block;top:78px}#guide{top:36%}}
+</style>
+<div id="panel">
+<div class="row"><select id="port" aria-label="Receiver port"></select><button id="refresh">Refresh</button><button class="primary" id="connect">Connect</button>
+<button class="primary" id="capture" hidden>Start calibration</button><button id="restart" hidden>Restart</button>
+<button id="driver" hidden>Send to SteamVR</button></div>
+<div id="steps"><span>Connect</span><span>1 · Down</span><span>2 · Right</span><span>3 · Forward</span><span>Live test</span></div>
+<div id="message" role="status"></div>
+</div>
