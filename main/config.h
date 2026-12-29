@@ -10,7 +10,7 @@
 
 #define MPU_SDA  8
 #define MPU_SCL  9
-#define MPU_ADDR 0x68
+#define MPU_ADDR 0x69
 
 #define BUTTON_GPIO 7
 

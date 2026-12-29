@@ -108,7 +108,6 @@ esp_err_t imu_init(void)
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x42, 0x28), "IMU", "BMI gyro ODR 100Hz");
     }
 
-    // Original fixed-address MPU6050 initialization (no address scanner).
     i2c_master_bus_handle_t ibus;
     i2c_master_bus_config_t cfg = {
         .i2c_port = I2C_NUM_0,
@@ -120,20 +119,31 @@ esp_err_t imu_init(void)
     };
     ESP_RETURN_ON_ERROR(i2c_new_master_bus(&cfg, &ibus), "IMU", "I2C bus");
 
+    vTaskDelay(pdMS_TO_TICKS(50));
+    uint8_t addr = MPU_ADDR;
+    esp_err_t probe = i2c_master_probe(ibus, addr, 100);
+    if (probe == ESP_ERR_NOT_FOUND) {
+        addr = (addr == 0x68) ? 0x69 : 0x68;
+        probe = i2c_master_probe(ibus, addr, 100);
+    }
+    ESP_RETURN_ON_ERROR(probe, "IMU", "MPU probe failed at 0x%02X (%s), SDA=%d SCL=%d",
+                        addr, esp_err_to_name(probe), MPU_SDA, MPU_SCL);
+
     i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = MPU_ADDR,
+        .device_address = addr,
         .scl_speed_hz = 100000,
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(ibus, &dev, &mpu), "IMU", "MPU add");
-    vTaskDelay(pdMS_TO_TICKS(50));
 
     uint8_t id = 0;
-    ESP_RETURN_ON_ERROR(mpu_read(0x75, &id, 1), "IMU", "MPU ID read");
-    printf("MPU6050 WHO_AM_I=0x%02X\n", id);
-    if (id != 0x72) {
-        return ESP_ERR_NOT_FOUND;
-    }
+    esp_err_t read_err = mpu_read(0x75, &id, 1);
+    ESP_RETURN_ON_ERROR(read_err, "IMU", "MPU ID read at 0x%02X failed (%s)",
+                        addr, esp_err_to_name(read_err));
+    printf("MPU address=0x%02X WHO_AM_I=0x%02X\n", addr, id);
+    // Keep support for the previous module alongside the standard MPU6050.
+    ESP_RETURN_ON_FALSE(id == 0x68 || id == 0x72, ESP_ERR_NOT_SUPPORTED,
+                        "IMU", "Unsupported MPU WHO_AM_I=0x%02X", id);
 
     ESP_RETURN_ON_ERROR(mpu_write(0x6B, 0x00), "IMU", "MPU wake");
     vTaskDelay(pdMS_TO_TICKS(100));
