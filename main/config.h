@@ -14,6 +14,10 @@
 
 #define BUTTON_GPIO 7
 
+#define IMU_SAMPLE_HZ 400
+#define RADIO_TX_HZ 200
+#define DEBUG_OUTPUT_HZ 20
+
 #define MADGWICK_BETA 0.16f
 #define DEG_TO_RAD    0.017453292519943295f
 #define GRAVITY       9.80665f
