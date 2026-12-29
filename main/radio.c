@@ -1,6 +1,7 @@
 #include "radio.h"
 #include "config.h"
 #include <stdio.h>
+#include <stdatomic.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -13,7 +14,7 @@
 #include "esp_err.h"
 
 static SemaphoreHandle_t send_sem;
-static volatile uint32_t tx_success_count, tx_failure_count;
+static atomic_uint tx_success_count, tx_failure_count, busy_count;
 static uint32_t sequence_number;
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
@@ -78,6 +79,7 @@ void radio_init(void)
 void radio_send(const fusion_t sensors[3], bool button_pressed)
 {
     if (xSemaphoreTake(send_sem, 0) != pdTRUE) {
+        busy_count++;
         return;
     }
 
@@ -101,19 +103,14 @@ void radio_send(const fusion_t sensors[3], bool button_pressed)
 
     esp_err_t e = esp_now_send(receiver_mac, (const uint8_t *)&p, sizeof(p));
     if (e != ESP_OK) {
-        printf("ESP-NOW send error: %s\n", esp_err_to_name(e));
+        tx_failure_count++;
         xSemaphoreGive(send_sem);
     }
 }
 
 void radio_stats(void)
 {
-    static uint32_t old_ok = 0, old_fail = 0;
-    if (old_ok != tx_success_count || old_fail != tx_failure_count) {
-        printf("TX Success: %lu | TX Failure: %lu\n",
-               (unsigned long)tx_success_count,
-               (unsigned long)tx_failure_count);
-        old_ok = tx_success_count;
-        old_fail = tx_failure_count;
-    }
+    printf("TX Success: %u | TX Failure: %u | Busy: %u\n",
+           atomic_exchange(&tx_success_count, 0), atomic_exchange(&tx_failure_count, 0),
+           atomic_exchange(&busy_count, 0));
 }

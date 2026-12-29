@@ -7,6 +7,7 @@ void fusion_reset(fusion_t *s)
 {
     memset(s, 0, sizeof(*s));
     s->q0 = 1.0f;
+    s->beta = MADGWICK_BETA_MAX;
 }
 
 static void madgwick_update(fusion_t *state, float gx, float gy, float gz,
@@ -19,7 +20,18 @@ static void madgwick_update(fusion_t *state, float gx, float gy, float gz,
     float qDot3 = 0.5f * (state->q0 * gz + state->q1 * gy - state->q2 * gx);
 
     norm = sqrtf(ax * ax + ay * ay + az * az);
-    if (norm > 0.000001f) {
+    if (isfinite(norm) && norm > 0.000001f) {
+        float weight = (fabsf(norm - 1.0f) - ACCEL_DEVIATION_LOW) /
+                       (ACCEL_DEVIATION_HIGH - ACCEL_DEVIATION_LOW);
+        weight = fminf(1.0f, fmaxf(0.0f, weight));
+        float target = MADGWICK_BETA_MAX - weight * (MADGWICK_BETA_MAX - MADGWICK_BETA_MIN);
+        // Reject transient acceleration immediately, restore gravity correction gradually.
+        if (target <= state->beta) {
+            state->beta = target;
+        } else {
+            state->beta += (target - state->beta) * (1.0f - expf(-dt / BETA_RECOVERY_TAU));
+        }
+
         ax /= norm;
         ay /= norm;
         az /= norm;
@@ -49,10 +61,10 @@ static void madgwick_update(fusion_t *state, float gx, float gy, float gz,
             s1 /= norm;
             s2 /= norm;
             s3 /= norm;
-            qDot0 -= MADGWICK_BETA * s0;
-            qDot1 -= MADGWICK_BETA * s1;
-            qDot2 -= MADGWICK_BETA * s2;
-            qDot3 -= MADGWICK_BETA * s3;
+            qDot0 -= state->beta * s0;
+            qDot1 -= state->beta * s1;
+            qDot2 -= state->beta * s2;
+            qDot3 -= state->beta * s3;
         }
     }
 
@@ -84,7 +96,7 @@ static void calculate_linear_acceleration(fusion_t *s, float ax, float ay, float
 void fusion_update(fusion_t *s, const imu_sample_t *raw, float dt)
 {
     if (dt <= 0.0f || dt > 0.1f) {
-        dt = 0.02f;
+        dt = 1.0f / IMU_SAMPLE_HZ;
     }
 
     madgwick_update(s,

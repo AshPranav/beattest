@@ -12,5 +12,5 @@ __pycache__/
 *.blend2
 
 # Local tools
-
+arm-viewer/node_modules/
 

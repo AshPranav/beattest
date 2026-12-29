@@ -31,7 +31,7 @@ A custom wireless motion controller system for Beat Saber built on the **ESP32-C
                               [ Button GPIO ]
 ```
 
-1. **`imu.c`** reads raw accelerometer + gyroscope data from all 3 sensors at ~50 Hz.
+1. **`imu.c`** reads raw accelerometer + gyroscope data from all 3 sensors at 400 Hz.
 2. **`fusion.c`** runs a Madgwick filter per sensor to produce a quaternion orientation `(q0, q1, q2, q3)` and removes gravity to give linear acceleration in `m/s²`.
 3. **`radio.c`** packs all 3 sensors' quaternions + linear accel + a button state + a sequence number into a 92-byte `multi_sensor_packet_t` and fires it over **ESP-NOW** to a paired receiver board.
 4. The receiver board (another ESP32-C3) forwards data to the PC via USB serial, where a Python script feeds it into Blender or the Beat Saber driver.
@@ -56,7 +56,7 @@ beattest/
     ├── imu.h / imu.c       # Sensor init + raw read (SPI: BMI160, I2C: MPU6050)
     ├── fusion.h / fusion.c # Madgwick sensor fusion + linear accel extraction
     ├── radio.h / radio.c   # ESP-NOW init, packet struct, TX with semaphore
-    └── main.c              # App entry: calibration loop, 50 Hz main loop
+    └── main.c              # App entry: calibration loop, 400 Hz fusion and 200 Hz transmission
 ```
 
 > **Note:** `build/` is git-ignored. Never commit it. Always run `idf.py` from `beattest/` (the folder containing the root `CMakeLists.txt`), not from inside `main/`.
@@ -236,7 +236,7 @@ Keep ALL THREE sensors still for 3 seconds...
 Sensor 0 offsets 0.012 -0.003 0.007
 Sensor 1 offsets ...
 Sensor 2 offsets ...
-Tracking 2x BMI160 + MPU6050 at approximately 50 Hz
+Tracking at 400 Hz, ESP-NOW at 200 Hz
 S0,Q,1.000000,0.000000,0.000000,0.000000,A,0.000,0.000,0.000 | S1,...
 ```
 
@@ -311,7 +311,7 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 ### `main/main.c` — Entry point & main loop
 - Calls `calibrate_all()` on startup (hold still for 3 s while all 3 gyros are averaged to establish bias offsets).
-- Runs a `while(1)` loop at ~50 Hz: read → fuse → send → print.
+- Separate ESP timers wake the fusion and radio tasks. Both radio and debug output read the latest complete snapshot from a one-element overwrite queue.
 
 ---
 
@@ -319,11 +319,11 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 | Constant | File | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `MADGWICK_BETA` | `config.h` | `0.16` | Filter aggressiveness. Higher = faster correction, more accel noise. |
+| `MADGWICK_BETA_MIN` / `MAX` | `config.h` | 0.01 / 0.16 | Gravity correction decreases linearly as acceleration magnitude deviates from 1 g by 0.05 to 0.30 g. Recovery uses a 100 ms time constant. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
 | `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
-| Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
+| `IMU_SAMPLE_HZ` / `RADIO_TX_HZ` / `DEBUG_OUTPUT_HZ` | `config.h` | 400 / 200 / 20 | Independent fusion, radio and console rates in Hz. Keep debug rate a divisor of the FreeRTOS tick rate. |
 | Gyro range | `imu.c` | 2000 dps for tracking | Calibration uses 125 dps on the BMI160s and 250 dps on the MPU. |
 | Accel range | `imu.c` | ±16 g for tracking | Startup calibration uses ±2 g. |
 
@@ -359,7 +359,7 @@ Keep ALL THREE sensors still for 3 seconds...
 Sensor 0 offsets 0.012 -0.003 0.007
 Sensor 1 offsets ...
 Sensor 2 offsets ...
-Tracking 2x BMI160 + MPU6050 at approximately 50 Hz
+Tracking at 400 Hz, ESP-NOW at 200 Hz
 S0,Q,1.000000,0.000000,0.000000,0.000000,A,0.000,0.000,0.000 | S1,...
 ```
 
@@ -434,7 +434,7 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 ### `main/main.c` — Entry point & main loop
 - Calls `calibrate_all()` on startup (hold still for 3 s while all 3 gyros are averaged to establish bias offsets).
-- Runs a `while(1)` loop at ~50 Hz: read → fuse → send → print.
+- Separate ESP timers wake the fusion and radio tasks. Both radio and debug output read the latest complete snapshot from a one-element overwrite queue.
 
 ---
 
@@ -442,11 +442,11 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 
 | Constant | File | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `MADGWICK_BETA` | `config.h` | `0.16` | Filter aggressiveness. Higher = faster correction, more accel noise. |
+| `MADGWICK_BETA_MIN` / `MAX` | `config.h` | 0.01 / 0.16 | Gravity correction decreases linearly as acceleration magnitude deviates from 1 g by 0.05 to 0.30 g. Recovery uses a 100 ms time constant. |
 | `ESPNOW_WIFI_CHANNEL` | `config.h` | `1` | Must match the receiver's Wi-Fi channel. |
 | `receiver_mac[]` | `config.h` | `{0x34,...}` | MAC address of the receiver ESP32-C3. |
 | `BUTTON_GPIO` | `config.h` | `7` | Active-low button (uses internal pull-up). |
-| Loop rate | `main.c:60` | 20 ms (~50 Hz) | Change `vTaskDelay(pdMS_TO_TICKS(20))` for higher rate. |
+| `IMU_SAMPLE_HZ` / `RADIO_TX_HZ` / `DEBUG_OUTPUT_HZ` | `config.h` | 400 / 200 / 20 | Independent fusion, radio and console rates in Hz. Keep debug rate a divisor of the FreeRTOS tick rate. |
 | Gyro range | `imu.c` | 2000 dps for tracking | Calibration uses 125 dps on the BMI160s and 250 dps on the MPU. |
 | Accel range | `imu.c` | ±16 g for tracking | Startup calibration uses ±2 g. |
 
@@ -468,3 +468,24 @@ All GPIO numbers, sensor I²C addresses, Wi-Fi channel, Madgwick beta, and the r
 | High TX failure rate | Boards on different Wi-Fi channels | Ensure sender and receiver have the same `ESPNOW_WIFI_CHANNEL` |
 | `winget` not recognized | Windows App Installer not installed | Follow Section 4.1 |
 | `dialout` permission denied | Group not applied yet | Run `wsl --shutdown` from PowerShell, reopen WSL |
+
+## Checking tracking performance
+
+Both BMI160s run at 400 Hz over 8 MHz SPI. The MPU6050 runs at 1 kHz over
+400 kHz I²C. Each 2.5 ms poll reads the latest registers. Sensor clocks
+are independent, so polling does not guarantee a unique sample every cycle.
+
+Monitor the transmitter for 60 seconds. Target 396–404 Hz fusion and
+198–202 Hz radio scheduling. Compare per-interval TX successes, failures
+and busy skips with the scheduled rate. Errors count invalid frames and
+Missed counts coalesced sampling ticks. Disconnect the receiver and check
+that fusion stays steady. During swings, check that each beta drops when
+acceleration departs from gravity and returns toward 0.16 at rest.
+Adaptive correction cannot eliminate yaw drift.
+
+Run the host fusion test after an ESP-IDF build with the IDF environment active.
+
+```bash
+cc -Imain -I"$IDF_PATH/components/esp_common/include" -Ibuild/config tests/fusion_test.c main/fusion.c -lm -o /tmp/beat-test
+/tmp/beat-test
+```

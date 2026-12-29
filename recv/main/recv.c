@@ -22,6 +22,8 @@ static const uint8_t RIGHT_CONTROLLER_MAC[RECEIVER_MAC_SIZE] = {
 static const uint8_t LEFT_CONTROLLER_MAC[RECEIVER_MAC_SIZE] = {
     0x48, 0xF6, 0xEE, 0x17, 0x5B, 0xD8};
 
+static const uint8_t receiver_mac[6] = {0x34, 0xb7, 0xda, 0xfb, 0x23, 0xf8};
+
 typedef struct {
   float q0, q1, q2, q3;
   float accel_x, accel_y, accel_z;
@@ -104,6 +106,7 @@ static void espnow_init(void) {
   ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
   ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
   ESP_ERROR_CHECK(esp_wifi_start());
+  ESP_ERROR_CHECK(esp_wifi_set_mac(WIFI_IF_STA,receiver_mac));
   ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
   ESP_ERROR_CHECK(esp_wifi_set_max_tx_power(34));
   ESP_ERROR_CHECK(

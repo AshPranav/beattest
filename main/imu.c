@@ -81,7 +81,7 @@ esp_err_t imu_init(void)
     int cs[2] = {BMI1_CS, BMI2_CS};
     for (int i = 0; i < 2; i++) {
         spi_device_interface_config_t dev = {
-            .clock_speed_hz = 1000000,
+            .clock_speed_hz = 8000000,
             .mode = 0,
             .spics_io_num = cs[i],
             .queue_size = 1,
@@ -104,8 +104,8 @@ esp_err_t imu_init(void)
 
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x41, 0x03), "IMU", "BMI accel 2g");
         ESP_RETURN_ON_ERROR(bmi_write(i, 0x43, 0x04), "IMU", "BMI gyro 125dps");
-        ESP_RETURN_ON_ERROR(bmi_write(i, 0x40, 0x28), "IMU", "BMI accel ODR 100Hz");
-        ESP_RETURN_ON_ERROR(bmi_write(i, 0x42, 0x28), "IMU", "BMI gyro ODR 100Hz");
+        ESP_RETURN_ON_ERROR(bmi_write(i, 0x40, 0x2A), "IMU", "BMI accel ODR 400Hz");
+        ESP_RETURN_ON_ERROR(bmi_write(i, 0x42, 0x2A), "IMU", "BMI gyro ODR 400Hz");
     }
 
     i2c_master_bus_handle_t ibus;
@@ -132,7 +132,7 @@ esp_err_t imu_init(void)
     i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = addr,
-        .scl_speed_hz = 100000,
+        .scl_speed_hz = 400000,
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(ibus, &dev, &mpu), "IMU", "MPU add");
 
@@ -150,6 +150,7 @@ esp_err_t imu_init(void)
     ESP_RETURN_ON_ERROR(mpu_write(0x1C, 0x00), "IMU", "MPU accel 2g");
     ESP_RETURN_ON_ERROR(mpu_write(0x1B, 0x00), "IMU", "MPU gyro 250dps");
     ESP_RETURN_ON_ERROR(mpu_write(0x1A, 0x03), "IMU", "MPU LPF");
+    ESP_RETURN_ON_ERROR(mpu_write(0x19, 0), "IMU", "MPU ODR 1kHz");
     printf("MPU6050 initialized successfully\n");
 
     return ESP_OK;
