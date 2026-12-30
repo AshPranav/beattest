@@ -16,7 +16,7 @@
 #define OTA_SSID "BeatController-OTA"
 #define OTA_PASSWORD "12345678"
 
-#define IMU_SAMPLE_HZ 400
+#define IMU_SAMPLE_HZ 200
 #define RADIO_TX_HZ 200
 #define DEBUG_OUTPUT_HZ 20
 
