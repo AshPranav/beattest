@@ -50,7 +50,6 @@ static bool calibrate_all(void)
 
 void app_main(void)
 {
-    radio_init();
 
     gpio_config_t button = {
         .pin_bit_mask = 1ULL << BUTTON_GPIO,
@@ -60,6 +59,10 @@ void app_main(void)
         .intr_type = GPIO_INTR_DISABLE,
     };
     ESP_ERROR_CHECK(gpio_config(&button));
+    bool ota = gpio_get_level(BUTTON_GPIO) == 0;
+    radio_init(ota);
+    if (ota) return;
+
     ESP_ERROR_CHECK(imu_init());
 
     for (int i = 0; i < 3; i++) {

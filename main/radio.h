@@ -22,6 +22,6 @@ typedef struct {
 
 _Static_assert(sizeof(multi_sensor_packet_t) == 92, "Unexpected packet size");
 
-void radio_init(void);
+void radio_init(bool ota);
 void radio_send(const fusion_t sensors[3], bool button_pressed);
 void radio_stats(void);

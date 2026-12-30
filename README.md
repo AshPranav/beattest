@@ -244,6 +244,21 @@ Exit the serial monitor with **Ctrl + ]**.
 
 ---
 
+### Controller OTA updates
+
+Run `idf.py -p /dev/ttyACM0 flash` once over USB to install the new partition table and firmware. Adjust the port as needed.
+
+1. Build the next firmware with `idf.py build` in the project root.
+2. Hold the controller button (GPIO 7) while powering on or resetting. Release it once the hotspot appears.
+3. Connect to `BeatController-OTA` using `update`. Change the default password in `main/config.h` before flashing. Anyone connected can upload firmware over HTTP.
+4. Upload the application image (maximum 960 KiB).
+
+```bash
+curl --fail --data-binary @build/beatcontroller.bin http://192.168.4.1/update
+```
+
+The controller restarts after a successful update. If the upload fails, retry or reset with the button released to resume tracking.
+
 ## 8. Daily Development Loop
 
 Every time you restart your PC, reboot WSL, or replug the ESP32-C3:

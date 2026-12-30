@@ -13,6 +13,8 @@
 #define MPU_ADDR 0x69
 
 #define BUTTON_GPIO 7
+#define OTA_SSID "BeatController-OTA"
+#define OTA_PASSWORD "12345678"
 
 #define MADGWICK_BETA 0.16f
 #define DEG_TO_RAD    0.017453292519943295f

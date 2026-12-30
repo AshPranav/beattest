@@ -1,3 +1,4 @@
+#include "ota.h"
 #include "radio.h"
 #include "config.h"
 #include <stdio.h>
@@ -35,7 +36,7 @@ static void sent(const uint8_t *mac, esp_now_send_status_t status)
     }
 }
 
-void radio_init(void)
+void radio_init(bool ota)
 {
     esp_err_t e = nvs_flash_init();
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -46,10 +47,18 @@ void radio_init(void)
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    if (ota) {
+        esp_netif_create_default_wifi_ap();
+    } else {
+        esp_netif_create_default_wifi_sta();
+    }
 
     wifi_init_config_t w = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&w));
+    if (ota) {
+        ota_start();
+        return;
+    }
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_wifi_set_max_tx_power(34));
